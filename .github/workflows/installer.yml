@@ -63,3 +63,9 @@ jobs:
       - shell: pwsh
         timeout-minutes: 15
         run: ./tests/windows-vim.ps1
+      - shell: powershell
+        timeout-minutes: 10
+        run: ./tests/windows-codex.ps1
+      - shell: pwsh
+        timeout-minutes: 10
+        run: ./tests/windows-codex.ps1

@@ -194,7 +194,7 @@ function Install-NerdFont {
     New-ItemProperty -Path $key -Name "$family (TrueType)" -Value $dest -PropertyType String -Force | Out-Null
 }
 
-function Install-Herdr($Command, $Url) {
+function Install-FromScript($Command, $Url) {
     if (Get-Command $Command -ErrorAction SilentlyContinue) {
         Write-Host "$Command already installed"
         return
@@ -204,6 +204,17 @@ function Install-Herdr($Command, $Url) {
     if ($LASTEXITCODE) { throw "Installer exited with $LASTEXITCODE" }
     Update-SessionPath
     if (!(Get-Command $Command -ErrorAction SilentlyContinue)) { throw "$Command missing from PATH" }
+}
+
+function Install-Codex {
+    # Stops the upstream script from asking to start Codex during setup.
+    $previous = $env:CODEX_NON_INTERACTIVE
+    $env:CODEX_NON_INTERACTIVE = '1'
+    try {
+        Install-FromScript 'codex' 'https://chatgpt.com/codex/install.ps1'
+    } finally {
+        $env:CODEX_NON_INTERACTIVE = $previous
+    }
 }
 
 function Find-JsonValue($Text, [string[]]$Path) {
@@ -415,7 +426,7 @@ function Install-VimDotfiles {
 $packages = @(
     'Microsoft.WindowsTerminal', 'Microsoft.PowerShell', 'Git.Git', 'GitHub.cli',
     'Nushell.Nushell', 'JesseDuffield.lazygit', 'vim.vim', 'jdx.mise', 'GitHub.Copilot',
-    'OpenAI.Codex', 'Anthropic.ClaudeCode', 'Anthropic.Claude', 'OpenAI.ChatGPT',
+    'Anthropic.ClaudeCode', 'Anthropic.Claude', 'OpenAI.ChatGPT',
     'xAI.GrokBot', 'Obsidian.Obsidian'
 )
 foreach ($id in $packages) {
@@ -431,6 +442,10 @@ foreach ($id in $packages) {
     }
 }
 if (!$DryRun) { Update-SessionPath }
+
+# WinGet's Codex package has no codex command when Windows doesn't allow symlinks
+# (no admin rights or Developer Mode), so use OpenAI's own installer.
+Invoke-Step 'Install Codex CLI (codex)' { Install-Codex }
 
 Invoke-Step 'Make Nushell the default Windows Terminal profile' { Set-NushellDefault }
 
@@ -448,12 +463,12 @@ try {
 Invoke-Step 'Install CaskaydiaMono Nerd Font Mono for this user' { Install-NerdFont }
 Invoke-Step 'Use CaskaydiaMono Nerd Font Mono in Windows Terminal' { Set-TerminalFont }
 Invoke-Step 'Install vim dotfiles and plugins from github.com/DanBradbury/dotfiles' { Install-VimDotfiles }
-Invoke-Step 'Install Herdr (herdr.exe)' { Install-Herdr 'herdr.exe' 'https://herdr.dev/install.ps1' }
+Invoke-Step 'Install Herdr (herdr.exe)' { Install-FromScript 'herdr.exe' 'https://herdr.dev/install.ps1' }
 $arch = $env:PROCESSOR_ARCHITEW6432
 if (!$arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
 if ($arch -eq 'AMD64' -or ($DryRun -and !$arch)) {
     Invoke-Step 'Install Herdr desktop (herdr-app.exe)' {
-        Install-Herdr 'herdr-app.exe' 'https://releases.herdr.dev/app/install.ps1'
+        Install-FromScript 'herdr-app.exe' 'https://releases.herdr.dev/app/install.ps1'
     }
 } else {
     Write-Warning 'The Herdr desktop app requires x64 Windows. Skipping.'
