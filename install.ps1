@@ -1,0 +1,177 @@
+# Pura Vida for Windows PowerShell 5.1 and PowerShell 7.
+[CmdletBinding()]
+param(
+    [Alias('n', 'dry-run')][switch]$DryRun,
+    [Alias('skip-gh-auth')][switch]$SkipGhAuth,
+    [Alias('h')][switch]$Help
+)
+
+$ErrorActionPreference = 'Stop'
+if ($Help) {
+    Write-Host @'
+Usage: .\install.ps1 [-DryRun] [-SkipGhAuth] [-Help]
+
+  -DryRun       Preview setup without downloading or changing anything
+  -SkipGhAuth   Skip GitHub CLI authentication
+  -Help         Show this help
+'@
+    return
+}
+
+Write-Host 'Pura Vida  |  Windows  |  just the good life'
+if (!$DryRun) {
+    if ($env:OS -ne 'Windows_NT') { throw 'Use install.sh on macOS or Ubuntu.' }
+    if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+        throw 'Install or update App Installer from the Microsoft Store, reopen PowerShell and retry.'
+    }
+    # Inspect native command exit codes ourselves, including expected misses.
+    $PSNativeCommandUseErrorActionPreference = $false
+}
+
+$failures = [System.Collections.Generic.List[string]]::new()
+function Invoke-Step($Name, [scriptblock]$Action) {
+    if ($DryRun) {
+        Write-Host "[DRY-RUN] $Name"
+        return
+    }
+    Write-Host "[INFO] $Name"
+    try {
+        & $Action
+    } catch {
+        $failures.Add($Name)
+        Write-Warning "$Name failed. $_"
+    }
+}
+
+function Update-SessionPath {
+    # Include installers' PATH changes without losing session-only entries.
+    $paths = $env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'),
+        [Environment]::GetEnvironmentVariable('Path', 'User')
+    $env:Path = (($paths -split ';' | Where-Object { $_ } | Select-Object -Unique) -join ';')
+}
+
+function Install-Language($Language) {
+    # Windows PowerShell can turn redirected stderr into terminating errors.
+    $requested = & {
+        $ErrorActionPreference = 'Continue'
+        mise.exe config get --global "tools.$Language" 2>$null
+    }
+    if ($requested -and $requested -ne 'latest') {
+        mise.exe install --yes $Language
+    } else {
+        $version = 'latest'
+        if ($requested -eq 'latest') {
+            $installed = mise.exe latest --installed $Language 2>$null
+            if ($installed) { $version = $installed }
+        }
+        mise.exe use --global --yes --pin "$Language@$version"
+    }
+    if ($LASTEXITCODE) { throw "mise exited with $LASTEXITCODE" }
+}
+
+function Enable-MiseShims {
+    # Shims work across shells, including when profile scripts are disabled.
+    $report = mise.exe doctor --json | ConvertFrom-Json
+    $shims = $report.dirs.shims
+    if (!$shims) { throw 'Could not determine the mise shims directory.' }
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($shims -notin ($userPath -split ';')) {
+        [Environment]::SetEnvironmentVariable('Path', "$shims;$userPath", 'User')
+    }
+    Update-SessionPath
+}
+
+function Install-NerdFont {
+    $dir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+    $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+    $family = 'CaskaydiaMono Nerd Font Mono'
+    $file = 'CaskaydiaMonoNerdFontMono-Regular.ttf'
+    $dest = Join-Path $dir $file
+    if (!(Test-Path -LiteralPath $dest)) {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        try {
+            $url = 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/CascadiaMono.zip'
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$tmp\font.zip"
+            Expand-Archive -LiteralPath "$tmp\font.zip" -DestinationPath $tmp
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Copy-Item -LiteralPath "$tmp\$file" -Destination $dest
+        } finally {
+            Remove-Item -LiteralPath $tmp -Recurse -Force
+        }
+    }
+    if (!(Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+    New-ItemProperty -Path $key -Name "$family (TrueType)" -Value $dest -PropertyType String -Force | Out-Null
+}
+
+function Install-Herdr($Command, $Url) {
+    if (Get-Command $Command -ErrorAction SilentlyContinue) {
+        Write-Host "$Command already installed"
+        return
+    }
+    # Isolate upstream scripts (which may call exit) from the setup session.
+    powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-RestMethod '$Url')))"
+    if ($LASTEXITCODE) { throw "Installer exited with $LASTEXITCODE" }
+    Update-SessionPath
+    if (!(Get-Command $Command -ErrorAction SilentlyContinue)) { throw "$Command missing from PATH" }
+}
+
+$packages = @(
+    'Microsoft.WindowsTerminal', 'Microsoft.PowerShell', 'Git.Git', 'GitHub.cli',
+    'JesseDuffield.lazygit', 'vim.vim', 'jdx.mise', 'GitHub.Copilot',
+    'OpenAI.Codex', 'Anthropic.ClaudeCode', 'Anthropic.Claude', 'Obsidian.Obsidian'
+)
+foreach ($id in $packages) {
+    Invoke-Step "winget install --id $id --exact --source winget --no-upgrade" {
+        $selection = @('--id', $id, '--exact', '--source', 'winget', '--accept-source-agreements')
+        winget.exe list @selection | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "$id already installed"
+        } else {
+            winget.exe install @selection --no-upgrade --accept-package-agreements
+            if ($LASTEXITCODE) { throw "WinGet exited with $LASTEXITCODE" }
+        }
+    }
+}
+if (!$DryRun) { Update-SessionPath }
+
+# Avoid inheriting the invoking project's mise config.
+if (!$DryRun) { Push-Location -LiteralPath $HOME }
+try {
+    foreach ($lang in 'python', 'ruby', 'go', 'java', 'node', 'rust') {
+        Invoke-Step "Install $lang with mise (keep global pins)" { Install-Language $lang }
+    }
+    Invoke-Step 'Add mise shims to user PATH' { Enable-MiseShims }
+} finally {
+    if (!$DryRun) { Pop-Location }
+}
+
+Invoke-Step 'Install CaskaydiaMono Nerd Font Mono for this user' { Install-NerdFont }
+Invoke-Step 'Install Herdr (herdr.exe)' { Install-Herdr 'herdr.exe' 'https://herdr.dev/install.ps1' }
+$arch = $env:PROCESSOR_ARCHITEW6432
+if (!$arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
+if ($arch -eq 'AMD64' -or ($DryRun -and !$arch)) {
+    Invoke-Step 'Install Herdr desktop (herdr-app.exe)' {
+        Install-Herdr 'herdr-app.exe' 'https://releases.herdr.dev/app/install.ps1'
+    }
+} else {
+    Write-Warning 'The Herdr desktop app requires x64 Windows. Skipping.'
+}
+
+if (!$SkipGhAuth) {
+    Invoke-Step 'gh auth login (if needed)' {
+        $ErrorActionPreference = 'Continue'
+        gh.exe auth status *> $null
+        if ($LASTEXITCODE) {
+            if (![Console]::IsInputRedirected) { gh.exe auth login }
+            if ($LASTEXITCODE) { Write-Warning "Run 'gh auth login' later to authenticate." }
+        }
+    }
+}
+if ($DryRun) {
+    Write-Host 'Dry run complete. Re-run without -DryRun to install.'
+    return
+}
+Write-Host "Reopen Windows Terminal and select PowerShell. Under Settings > Profiles > Defaults > Appearance, choose 'CaskaydiaMono Nerd Font Mono'. Sign out and back in if needed."
+if ($failures.Count) { throw "Setup incomplete. Retry the following steps by rerunning setup: $($failures -join ', ')" }
+Write-Host 'Setup complete! Pura vida!'

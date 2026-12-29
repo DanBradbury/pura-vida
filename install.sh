@@ -45,11 +45,11 @@ EOF
             if [[ -f /etc/os-release ]] && grep -qiE '^(ID|ID_LIKE)=.*ubuntu' /etc/os-release; then
                 platform_script="ubuntu-setup.sh"
             else
-                echo "Sorry, only macOS and Ubuntu are supported right now." >&2
+                echo "This script supports macOS and Ubuntu. On Windows, run install.ps1 in PowerShell." >&2
                 return 1
             fi ;;
         *)
-            echo "Sorry, only macOS and Ubuntu are supported right now." >&2
+            echo "This script supports macOS and Ubuntu. On Windows, run install.ps1 in PowerShell." >&2
             return 1 ;;
     esac
 

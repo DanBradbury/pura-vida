@@ -203,3 +203,46 @@ github_auth() {
         print_status "You can run 'gh auth login' later to authenticate."
     fi
 }
+
+# The terminal client and the graphical app are separate upstream releases.
+install_herdr() {
+    local desktop="$1" arch
+    arch="$(uname -m)"
+    case "$arch" in
+        x86_64|amd64|arm64|aarch64) ;;
+        *) print_warning "No Herdr build for $arch; skipping."; return 0 ;;
+    esac
+
+    case ":$PATH:" in
+        *":$HOME/.local/bin:"*) ;;
+        *) export PATH="$HOME/.local/bin:$PATH" ;;
+    esac
+    # Ubuntu's setup PATH need not match the next interactive zsh session.
+    # shellcheck disable=SC2016
+    append_line_once '(( ${path[(Ie)$HOME/.local/bin]} )) || path+=("$HOME/.local/bin")' "$HOME/.zshrc"
+
+    if command -v herdr &>/dev/null; then
+        print_success "Herdr already installed"
+    else
+        print_status "Installing Herdr..."
+        run bash -o pipefail -c 'curl -fsSL https://herdr.dev/install.sh | HERDR_INSTALL_DIR="$HOME/.local/bin" sh'
+        if ! is_dry_run; then
+            herdr --version
+        fi
+    fi
+
+    if [[ "$desktop" != yes ]]; then
+        print_status "No desktop detected: skipping the Herdr app."
+    elif command -v herdr-app &>/dev/null ||
+         [[ "$(uname -s)" == Darwin && ( -d "$HOME/Applications/Herdr.app" || -d /Applications/Herdr.app ) ]]; then
+        print_success "Herdr app already installed"
+    elif [[ "$(uname -s)" == Darwin && "$arch" != arm64 ]] && [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ]]; then
+        print_warning "The Herdr app requires Apple Silicon; skipping."
+    else
+        print_status "Installing the Herdr app..."
+        run bash -o pipefail -c 'curl -fsSL https://releases.herdr.dev/app/install.sh | sh'
+        if ! is_dry_run && ! command -v herdr-app &>/dev/null; then
+            print_warning "Herdr app launcher not found on PATH."
+        fi
+    fi
+}

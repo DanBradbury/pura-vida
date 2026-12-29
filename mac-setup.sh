@@ -80,6 +80,7 @@ brew_install mas
 append_line_once 'eval "$(mise activate zsh)"' "$HOME/.zshrc"
 
 install_mise_languages
+install_herdr yes
 
 # Divvy from the Mac App Store
 if is_dry_run; then
