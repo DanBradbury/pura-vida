@@ -206,9 +206,159 @@ function Install-Herdr($Command, $Url) {
     if (!(Get-Command $Command -ErrorAction SilentlyContinue)) { throw "$Command missing from PATH" }
 }
 
+function Set-DefaultTerminalProfile($SettingsPath, $ProfileGuid) {
+    $text = ''
+    if (Test-Path -LiteralPath $SettingsPath) { $text = [IO.File]::ReadAllText($SettingsPath) }
+    if ($text.Trim()) {
+        # Edit the text, because rewriting it as JSON would drop comments and formatting.
+        # Matching comments and strings whole keeps the search out of their contents.
+        $found = [regex]::Matches($text, '//.*|/\*[\s\S]*?\*/|"defaultProfile"\s*:\s*"(?<value>[^"]*)"|"(?:\\.|[^"\\])*"|(?<root>\{)')
+        $value = $found | ForEach-Object { $_.Groups['value'] } | Where-Object Success | Select-Object -First 1
+        $root = $found | ForEach-Object { $_.Groups['root'] } | Where-Object Success | Select-Object -First 1
+        if ($value) {
+            if ($value.Value -eq $ProfileGuid) {
+                Write-Host "Already the default profile in $SettingsPath"
+                return
+            }
+            $new = $text.Remove($value.Index, $value.Length).Insert($value.Index, $ProfileGuid)
+        } elseif ($root) {
+            $new = $text.Insert($root.Index + 1, "`n    `"defaultProfile`": `"$ProfileGuid`",")
+        } else {
+            throw "Could not read $SettingsPath"
+        }
+        $backup = "$SettingsPath.backup-$(Get-Date -Format yyyyMMddHHmmssfff)"
+        Copy-Item -LiteralPath $SettingsPath -Destination $backup
+        Write-Host "Backed up $SettingsPath to $backup"
+    } else {
+        # Terminal hasn't run yet. It only adds these standard shortcuts when it creates the file.
+        New-Item -ItemType Directory -Force -Path (Split-Path $SettingsPath) | Out-Null
+        $new = @"
+{
+    "defaultProfile": "$ProfileGuid",
+    "copyOnSelect": false,
+    "copyFormatting": false,
+    "actions": [
+        { "command": { "action": "copy", "singleLine": false }, "keys": "ctrl+c" },
+        { "command": "paste", "keys": "ctrl+v" },
+        { "command": { "action": "splitPane", "split": "auto", "splitMode": "duplicate" }, "keys": "alt+shift+d" }
+    ]
+}
+"@
+    }
+    # WriteAllText writes UTF-8 without a byte order mark.
+    [IO.File]::WriteAllText($SettingsPath, $new)
+}
+
+function Set-NushellDefault {
+    # Nushell's installer adds a Windows Terminal profile with this fixed ID.
+    $guid = '{47302f9c-1ac4-566c-aa3e-8cf29889d6ab}'
+    $fragments = $env:LOCALAPPDATA, $env:ProgramData | ForEach-Object { "$_\Microsoft\Windows Terminal\Fragments\*\*.json" }
+    if (!(Get-Item -Path $fragments -ErrorAction SilentlyContinue | Select-String -SimpleMatch $guid -List)) {
+        throw "Nushell's Windows Terminal profile is missing. Reinstall Nushell.Nushell with WinGet."
+    }
+    # The Store and WinGet version, then the unpackaged one (Scoop, zip).
+    $package = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe"
+    $unpackaged = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
+    $settings = @(
+        if (Test-Path -LiteralPath $package) { "$package\LocalState\settings.json" }
+        if (Test-Path -LiteralPath $unpackaged) { $unpackaged }
+    )
+    if (!$settings) { throw 'Could not find Windows Terminal settings.' }
+    foreach ($path in $settings) { Set-DefaultTerminalProfile $path $guid }
+}
+
+function Find-Vim {
+    # Vim's installer doesn't add vim.exe to PATH. Skip PATH lookups, which can find
+    # the Unix-style Vim bundled with Git that reads ~/.vimrc instead of ~/_vimrc.
+    $dirs = @(
+        foreach ($key in 'HKLM:\SOFTWARE\Vim\Gvim', 'HKLM:\SOFTWARE\WOW6432Node\Vim\Gvim', 'HKCU:\SOFTWARE\Vim\Gvim') {
+            $gvim = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).path
+            if ($gvim) { Split-Path $gvim }
+        }
+        foreach ($root in $env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs") {
+            if ($root) { (Get-Item -Path "$root\Vim\vim*" -ErrorAction SilentlyContinue).FullName }
+        }
+    )
+    $vim = $dirs | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'vim.exe' } |
+        Where-Object { Test-Path -LiteralPath $_ } | Get-Item |
+        Sort-Object { [version]('{0}.{1}' -f $_.VersionInfo.FileMajorPart, $_.VersionInfo.FileMinorPart) } -Descending |
+        Select-Object -First 1
+    if (!$vim) { throw 'Could not find vim.exe.' }
+    $version = [version]('{0}.{1}' -f $vim.VersionInfo.FileMajorPart, $vim.VersionInfo.FileMinorPart)
+    if ($version -lt [version]'9.1') {
+        throw "Vim $version is too old for these dotfiles. Run 'winget upgrade vim.vim' first."
+    }
+    $vim.FullName
+}
+
+function Install-Dotfile($Source, $Destination) {
+    if (Test-Path -LiteralPath $Destination) {
+        # Ignore line endings, which Git may have converted in an earlier copy.
+        $old, $new = $Destination, $Source | ForEach-Object { [IO.File]::ReadAllText($_) -replace "`r" }
+        if ($old -ceq $new) {
+            Write-Host "$Destination is up to date"
+            return
+        }
+        # Moving also keeps a symlink's target untouched.
+        $backup = "$Destination.backup-$(Get-Date -Format yyyyMMddHHmmssfff)"
+        Move-Item -LiteralPath $Destination -Destination $backup
+        Write-Host "Backed up $Destination to $backup"
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path $Destination) | Out-Null
+    Copy-Item -LiteralPath $Source -Destination $Destination
+}
+
+function Install-VimDotfiles {
+    $vim = Find-Vim
+    # Vim prefers the HOME variable over the user profile when both exist.
+    $vimHome = if ($env:HOME) { $env:HOME } else { $HOME }
+    $vimfiles = Join-Path $vimHome 'vimfiles'
+    $vimrc = Join-Path $vimHome '_vimrc'
+    New-Item -ItemType Directory -Force -Path $vimfiles | Out-Null
+
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+    $log = "$tmp\error.txt"
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        git.exe clone --quiet --depth 1 https://github.com/DanBradbury/dotfiles "$tmp\dotfiles"
+        if ($LASTEXITCODE) { throw "Cloning dotfiles exited with $LASTEXITCODE" }
+
+        # The vimrc loads a packview.vim working copy itself when there is one.
+        $manager = "$vimfiles\pack\local\start\packview.vim"
+        $managers = $manager, "$vimHome\Documents\GitHub\packview.vim"
+        if (!($managers | Where-Object { Test-Path -LiteralPath "$_\plugin\packview.vim" })) {
+            git.exe clone --quiet https://github.com/DanBradbury/packview.vim $manager
+            if ($LASTEXITCODE) { throw "Cloning packview.vim exited with $LASTEXITCODE" }
+        }
+
+        Install-Dotfile "$tmp\dotfiles\goducks.vim" "$vimfiles\autoload\airline\themes\goducks.vim"
+        Install-Dotfile "$tmp\dotfiles\vimrc" $vimrc
+
+        # The bang makes Packview install in the foreground, so Vim exits when it's done.
+        # Test mode stops copilot-chat.vim from opening its GitHub sign-in during setup.
+        $install = "try | execute 'PackviewInstall!' | catch | " +
+            "call writefile([v:exception], `$PURA_VIDA_VIM_LOG) | cquit | endtry"
+        $env:PURA_VIDA_VIM_LOG = $log
+        Write-Host 'Installing Vim plugins (this can take a few minutes)'
+        Push-Location -LiteralPath $vimfiles
+        try {
+            $null | & $vim -es -n -i NONE --cmd 'let g:copilot_chat_test_mode = 1' -u $vimrc -c $install -c 'qa!'
+            $code = $LASTEXITCODE
+        } finally {
+            Pop-Location
+            Remove-Item Env:\PURA_VIDA_VIM_LOG
+        }
+        if (Test-Path -LiteralPath $log) { throw "Installing Vim plugins: $(Get-Content -Raw -LiteralPath $log)" }
+        if ($code) { throw "Vim exited with $code while installing plugins" }
+    } finally {
+        # Git marks its object files read-only, which needs -Force.
+        Remove-Item -LiteralPath $tmp -Recurse -Force
+    }
+}
+
 $packages = @(
     'Microsoft.WindowsTerminal', 'Microsoft.PowerShell', 'Git.Git', 'GitHub.cli',
-    'JesseDuffield.lazygit', 'vim.vim', 'jdx.mise', 'GitHub.Copilot',
+    'Nushell.Nushell', 'JesseDuffield.lazygit', 'vim.vim', 'jdx.mise', 'GitHub.Copilot',
     'OpenAI.Codex', 'Anthropic.ClaudeCode', 'Anthropic.Claude', 'OpenAI.ChatGPT',
     'xAI.GrokBot', 'Obsidian.Obsidian'
 )
@@ -226,6 +376,8 @@ foreach ($id in $packages) {
 }
 if (!$DryRun) { Update-SessionPath }
 
+Invoke-Step 'Make Nushell the default Windows Terminal profile' { Set-NushellDefault }
+
 # Avoid inheriting the invoking project's mise config.
 if (!$DryRun) { Push-Location -LiteralPath $HOME }
 try {
@@ -238,6 +390,7 @@ try {
 }
 
 Invoke-Step 'Install CaskaydiaMono Nerd Font Mono for this user' { Install-NerdFont }
+Invoke-Step 'Install vim dotfiles and plugins from github.com/DanBradbury/dotfiles' { Install-VimDotfiles }
 Invoke-Step 'Install Herdr (herdr.exe)' { Install-Herdr 'herdr.exe' 'https://herdr.dev/install.ps1' }
 $arch = $env:PROCESSOR_ARCHITEW6432
 if (!$arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
@@ -309,6 +462,6 @@ if ($DryRun) {
     Write-Host 'Dry run complete. Re-run without -DryRun to install.'
     return
 }
-Write-Host "Reopen Windows Terminal and select PowerShell. Under Settings > Profiles > Defaults > Appearance, choose 'CaskaydiaMono Nerd Font Mono'. Sign out and back in if needed."
+Write-Host "Reopen Windows Terminal to start in Nushell. Under Settings > Profiles > Defaults > Appearance, choose 'CaskaydiaMono Nerd Font Mono'. Sign out and back in if needed."
 if ($failures.Count) { throw "Setup incomplete. Retry the following steps by rerunning setup: $($failures -join ', ')" }
 Write-Host 'Setup complete! Pura vida!'

@@ -33,7 +33,11 @@ Open Windows PowerShell 5.1 or PowerShell 7 on Windows 10 or 11 with [WinGet](ht
 
 Append `-DryRun` to preview, `-SkipGhAuth` to skip GitHub login or `-Help` for options. From a clone, run `.\install.ps1 -DryRun`. To try a branch, replace `main` in the URL. The PowerShell script is self-contained.
 
-Setup uses native Windows tools and leaves your shell profiles alone. It accepts WinGet package and source agreements, skips installed packages and reports failed steps together at the end. You can rerun it to retry. It adds [mise shims](https://mise.jdx.dev/shell-setup.html) to your user PATH. Reopen Windows Terminal and choose the PowerShell profile after setup. WSL and Docker Desktop are left for you to configure separately.
+Setup uses native Windows tools and leaves your shell profiles alone. It accepts WinGet package and source agreements, skips installed packages and reports failed steps together at the end. You can rerun it to retry. It adds [mise shims](https://mise.jdx.dev/shell-setup.html) to your user PATH. Reopen Windows Terminal after setup. WSL and Docker Desktop are left for you to configure separately.
+
+Setup also installs the Vim config and plugins from [DanBradbury/dotfiles](https://github.com/DanBradbury/dotfiles). An existing `_vimrc` that differs is kept next to the new one as `_vimrc.backup-<date>`. The first Vim start asks you to sign in to GitHub Copilot.
+
+Windows Terminal opens in [Nushell](https://www.nushell.sh/) by default. PowerShell stays in the new tab menu, your other Terminal settings are kept, and the previous settings file is saved next to it as `settings.json.backup-<date>`. Rerunning setup makes Nushell the default again if you changed it.
 
 ## Inspiration
 Things like [omakub.org](https://omakub.org/) and other 1-line installers ([install.sh](https://github.com/donnybrilliant/install.sh), etc) are pretty attractive in their own regards and I would recommend either if the description fits your bill.
@@ -43,7 +47,7 @@ The aim of the `pura-vida` setup is to remove the headache and initial tool inde
 ## What's in the setup
 | | macOS | Ubuntu LTS | Windows |
 |---|---|---|---|
-| Shell | zsh + Oh My Zsh | zsh + Oh My Zsh | PowerShell 7 |
+| Shell | zsh + Oh My Zsh | zsh + Oh My Zsh | Nushell, PowerShell 7 |
 | Terminal | iTerm2 | (default GNOME Terminal) | Windows Terminal |
 | Editor | vim + MacVim | vim + gVim (desktop only) | Vim / gVim |
 | Git | GitHub CLI (`gh`) | GitHub CLI (`gh`), lazygit | Git for Windows, GitHub CLI (`gh`), lazygit |
