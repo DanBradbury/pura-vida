@@ -76,6 +76,8 @@ brew_install grok-bot --cask
 brew_install obsidian --cask
 brew_install mas
 
+install_dotfiles
+
 # Add mise to zsh profile
 append_line_once 'eval "$(mise activate zsh)"' "$HOME/.zshrc"
 

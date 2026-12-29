@@ -104,6 +104,41 @@ function Install-NerdFont {
     New-ItemProperty -Path $key -Name "$family (TrueType)" -Value $dest -PropertyType String -Force | Out-Null
 }
 
+function Install-Dotfiles {
+    $url = 'https://github.com/DanBradbury/dotfiles/archive/refs/heads/master.zip'
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile (Join-Path $tmp 'dotfiles.zip')
+        Expand-Archive -LiteralPath (Join-Path $tmp 'dotfiles.zip') -DestinationPath $tmp
+        $source = Join-Path $tmp 'dotfiles-master'
+        $files = @(
+            @{ Source = 'vimrc'; Destination = (Join-Path $HOME '_vimrc') },
+            @{ Source = 'goducks.vim'; Destination = (Join-Path $HOME 'vimfiles\autoload\airline\themes\goducks.vim') },
+            @{ Source = 'nvim\keymaps.lua'; Destination = (Join-Path $env:LOCALAPPDATA 'nvim\lua\config\keymaps.lua') },
+            @{ Source = 'nvim\extra_plugins.lua'; Destination = (Join-Path $env:LOCALAPPDATA 'nvim\lua\plugins\extra_plugins.lua') }
+        )
+        foreach ($file in $files) {
+            if (!(Test-Path -LiteralPath (Join-Path $source $file.Source) -PathType Leaf)) {
+                throw "Dotfiles archive is missing $($file.Source)"
+            }
+        }
+        foreach ($file in $files) {
+            $dest = $file.Destination
+            if ((Test-Path -LiteralPath $dest) -or
+                ($file.Source -eq 'vimrc' -and (Test-Path -LiteralPath (Join-Path $HOME '.vimrc')))) {
+                Write-Warning "Preserving existing Vim or Neovim configuration for $dest"
+                continue
+            }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $source $file.Source) -Destination $dest
+            Write-Host "Installed $dest"
+        }
+    } finally {
+        Remove-Item -LiteralPath $tmp -Recurse -Force
+    }
+}
+
 function Install-Herdr($Command, $Url) {
     if (Get-Command $Command -ErrorAction SilentlyContinue) {
         Write-Host "$Command already installed"
@@ -134,6 +169,8 @@ foreach ($id in $packages) {
     }
 }
 if (!$DryRun) { Update-SessionPath }
+
+Invoke-Step 'Download and install Vim and Neovim dotfiles (preserve existing files)' { Install-Dotfiles }
 
 # Avoid inheriting the invoking project's mise config.
 if (!$DryRun) { Push-Location -LiteralPath $HOME }

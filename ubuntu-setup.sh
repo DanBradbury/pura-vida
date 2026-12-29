@@ -54,6 +54,8 @@ apt_install \
     libssl-dev libreadline-dev zlib1g-dev libyaml-dev libffi-dev libgdbm-dev \
     libncurses-dev libsqlite3-dev libbz2-dev liblzma-dev tk-dev uuid-dev libxml2-dev
 
+install_dotfiles
+
 if is_desktop; then
     print_status "Desktop detected: installing gVim (vim-gtk3, the MacVim equivalent)..."
     apt_install vim-gtk3

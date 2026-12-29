@@ -96,6 +96,45 @@ pause_for_user() {
     fi
 }
 
+install_dotfiles() (
+    local url='https://github.com/DanBradbury/dotfiles/archive/refs/heads/master.tar.gz'
+    local tmp source dest i
+    local -a sources=('vimrc' 'goducks.vim' 'nvim/keymaps.lua' 'nvim/extra_plugins.lua')
+    local -a destinations=(
+        "$HOME/.vimrc"
+        "$HOME/.vim/autoload/airline/themes/goducks.vim"
+        "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/config/keymaps.lua"
+        "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/plugins/extra_plugins.lua"
+    )
+    if is_dry_run; then
+        print_dry "Download dotfiles from $url and install Vim and Neovim configuration (preserving existing files)"
+        return 0
+    fi
+    print_status "Downloading Vim and Neovim dotfiles..."
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/pura-vida-dotfiles.XXXXXX")" || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL "$url" -o "$tmp/dotfiles.tar.gz" || return 1
+    mkdir "$tmp/dotfiles" || return 1
+    tar -xzf "$tmp/dotfiles.tar.gz" -C "$tmp/dotfiles" --strip-components=1 || return 1
+    for source in "${sources[@]}"; do
+        if [[ ! -f "$tmp/dotfiles/$source" ]]; then
+            print_error "Dotfiles archive is missing $source"
+            return 1
+        fi
+    done
+    for ((i = 0; i < ${#sources[@]}; i++)); do
+        source="$tmp/dotfiles/${sources[$i]}"
+        dest="${destinations[$i]}"
+        if [[ -e "$dest" || -L "$dest" ]]; then
+            print_warning "Preserving existing $dest"
+            continue
+        fi
+        mkdir -p "$(dirname "$dest")" || return 1
+        cp -n "$source" "$dest" || return 1
+        print_success "Installed $dest"
+    done
+)
+
 # Ask for sudo up front and keep the credential alive for the run.
 keep_sudo_alive() {
     if is_dry_run; then

@@ -16,8 +16,10 @@ jobs:
           for script in *.sh lib/*.sh; do bash -n "$script"; done
           ./install.sh --dry-run --skip-gh-auth | tee "$RUNNER_TEMP/preview"
           grep -F 'herdr.dev/install.sh' "$RUNNER_TEMP/preview"
+          grep -F 'Download dotfiles' "$RUNNER_TEMP/preview"
           grep -F 'Dry run complete' "$RUNNER_TEMP/preview"
           if grep -F 'gh auth login' "$RUNNER_TEMP/preview"; then exit 1; fi
+          bash tests/dotfiles.sh
 
   windows:
     runs-on: windows-latest
