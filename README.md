@@ -50,7 +50,7 @@ The aim of the `pura-vida` setup is to remove the headache and initial tool inde
 | Shell | zsh + Oh My Zsh | zsh + Oh My Zsh | Nushell, PowerShell 7 |
 | Terminal | iTerm2 | (default GNOME Terminal) | Windows Terminal |
 | Editor | vim + MacVim | vim + gVim (desktop only) | Vim / gVim |
-| Vim config | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins (24.04+) | |
+| Vim config | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins (24.04+) | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins |
 | Git | GitHub CLI (`gh`) | GitHub CLI (`gh`), lazygit | Git for Windows, GitHub CLI (`gh`), lazygit |
 | AI coding | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI |
 | Herdr | Terminal + app (Apple Silicon only for app) | Terminal + app on desktops | Terminal + app (x64 only for app) |
