@@ -14,6 +14,14 @@ jobs:
       - shell: bash
         run: |
           for script in *.sh lib/*.sh; do bash -n "$script"; done
+          # Both installers are self-contained, so each carries a copy of the art.
+          art() { grep -oE '[a-z.]{72}$' "$1"; }
+          test -n "$(art install.sh)"
+          test "$(art install.sh)" = "$(art install.ps1)"
+          # The art needs a terminal, so preview in a pseudo-terminal.
+          TERM=xterm-256color python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' \
+            ./install.sh --dry-run --skip-gh-auth < /dev/null > "$RUNNER_TEMP/banner"
+          grep -F '▀' "$RUNNER_TEMP/banner" | grep -F '[48;5;' > /dev/null
           ./install.sh --dry-run --skip-gh-auth | tee "$RUNNER_TEMP/preview"
           grep -F 'herdr.dev/install.sh' "$RUNNER_TEMP/preview"
           grep -F 'Dry run complete' "$RUNNER_TEMP/preview"

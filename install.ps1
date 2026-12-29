@@ -18,7 +18,97 @@ Usage: .\install.ps1 [-DryRun] [-SkipGhAuth] [-Help]
     return
 }
 
-Write-Host 'Pura Vida  |  Windows  |  just the good life'
+# The beach scene, one letter per pixel ('.' is transparent). Two rows share a line of
+# text through half blocks. Keep the art and palette in sync with install.sh.
+$bannerPalette = 'a=2b1055 b=45146b c=6b1d7a d=96277f e=c2367a f=e34d6b g=f56b57 h=fd8d4a i=ffb04a j=fff3b0 k=ffe066 l=ffc93c ' +
+    'm=ff9f1c n=0b7a8f o=0a5f7d p=0a4668 q=3fc1c9 r=f4d58d s=e0b566 t=3b1f2b u=0f5132 v=2f9e44 w=ffffff'
+$bannerArt = @'
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbwbwbwbbbbbbbbbbb
+bbbbbbbbbbvvvbbbbbbbbbbvvvbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbwbwbbbbbbbbbbbb
+ccccccccvvvuuvvccccccvvuuvvvcccccccccccccccccccccccccccccccccccccccccccc
+ccccccccvcvvuuuvvccvvuuuvvcvvcccccccccccccccccccccccccccccccccwcwcwccccc
+ddddddddvvvuuuuuuvvuuuuuuvvvdddddddddddddddddddddddddddddddddddwdwdddddd
+dddddddvvuudddvvvvvvvvddduuvvdddddddddddjjjjjjjjjjdddddddddddddddddddddd
+eeeeeeeveeeeevvumumuuvveeeeeveeeeeeeeeejjjjjjjjjjjjeeeeeeeeeeeeeeeeeeeee
+eeeeeeveeeeevvueettteuvveeeeeveeeeeeejjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee
+fffffvvfffffvufffttfffuvfffffvvffffffkkkkkkkkkkkkkkkkfffffffffffffffffff
+fffffvfffffvvffffttffffvvfffffvfffffkkkkkkkkkkkkkkkkkkffffffffffffffffff
+ggggvvgggggvggggttggggggvgggggvggggggggggggggggggggggggggggggggggggggggg
+ggggggggggvvggggttggggggvvgggggggggllllllllllllllllllllggggggggggggggggg
+hhhhhhhhhhvhhhhhtthhhhhhhvhhhhhhhhllllllllllllllllllllllhhhhhhhhhhhhhhhh
+hhhhhhhhhhvhhhhtthhhhhhhhvhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+iiiiiiiiiiviiiittiiiiiiiivviiiiiiimmmmmmmmmmmmmmmmmmmmmmiiiiiiiiiiiiiiii
+iiiiiiiiiiiiiiittiiiiiiiiiiiiiiiiimmmmmmmmmmmmmmmmmmmmmmiiiiiiiiiiiiiiii
+nnnnnnnnnnnnnnttnnnnnnnnnnnnnnnnnnnllnllllllnllllllnlllnnnnnnnnnnnnnnnnn
+nnnnnnnnnnnnnnttnnnnnnnnqqqqqnnnnnnnnnmmmnmmmmmmnmmmnnnnnnnnnnqqqqqqnnnn
+ooooooooooooottoooooooooooooooooooqqqlollllllollllllolooooooooooooooqqqq
+ooooooooooooottooooooooooooooqqqqooooooommommmmmmoooooooooqqqqqooooooooo
+ppppppppppptttppppqqqqppppppppppppppppppmmmmmmpmmmmppqqqpppppppppppppppp
+ppppppppppptttpppppppppppppppppqqqqqppppppkpkkkkppppppppppppppppqqqqqppp
+wppppppppptttpppwwwwwwwwwwwwwwwwpppppppppmmmmmmpwwwwwwwwwwwwwwwppppppppp
+rwwwwwwwwwtttwwwrrrrrrrrrrrrrrrrwwwwwwwwwwwwwwwwrrrrrrrrrrrrrrrwwwwwwwww
+ssssssssstttssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+........................................................................
+........................................................................
+.....kkkkk...kk..kk..kkkkk....kkkk.......kk..kk..kk..kkkkk....kkkk......
+.....ll..ll..ll..ll..ll..ll..ll..ll......ll..ll..ll..ll..ll..ll..ll.....
+.....ll..ll..ll..ll..ll..ll..ll..ll......ll..ll..ll..ll..ll..ll..ll.....
+.....mmmmm...mm..mm..mmmmm...mmmmmm......mm..mm..mm..mm..mm..mmmmmm.....
+.....gg......gg..gg..gg.gg...gg..gg.......gggg...gg..gg..gg..gg..gg.....
+.....gg.......gggg...gg..gg..gg..gg........gg....gg..ggggg...gg..gg.....
+'@
+
+function Show-Banner {
+    $tagline = 'just the good life'
+    $art = $bannerArt -split '\r?\n'
+    $width = $art[0].Length
+    try { $columns = [Console]::WindowWidth } catch { $columns = 0 }
+    if (!$Host.UI.SupportsVirtualTerminal -or [Console]::IsOutputRedirected -or $env:NO_COLOR -or $columns -lt $width) {
+        Write-Host "Pura Vida  |  Windows  |  $tagline"
+        return
+    }
+
+    # Build escape codes and glyphs from numbers so this file stays plain ASCII,
+    # which Windows PowerShell 5.1 needs to read it correctly from disk.
+    $esc = [string][char]27
+    $reset = "$esc[0m"
+    $upper = [string][char]0x2580
+    $lower = [string][char]0x2584
+    $fg = @{}
+    $bg = @{ '.' = '' }
+    foreach ($entry in $bannerPalette -split ' ') {
+        $name, $hex = $entry -split '='
+        $rgb = (0, 2, 4 | ForEach-Object { [Convert]::ToInt32($hex.Substring($_, 2), 16) }) -join ';'
+        $fg[$name] = "$esc[38;2;${rgb}m"
+        $bg[$name] = "$esc[48;2;${rgb}m"
+    }
+
+    $out = [System.Text.StringBuilder]::new()
+    for ($row = 0; $row -lt $art.Count; $row += 2) {
+        [void]$out.AppendLine()
+        $last = ''
+        for ($x = 0; $x -lt $width; $x++) {
+            $top = [string]$art[$row][$x]
+            $bottom = [string]$art[$row + 1][$x]
+            if ("$top$bottom" -ne $last) {
+                $last = "$top$bottom"
+                if ($top -eq $bottom) { $glyph = ' '; $color = $bg[$top] }
+                elseif ($top -eq '.') { $glyph = $lower; $color = $fg[$bottom] }
+                else { $glyph = $upper; $color = $fg[$top] + $bg[$bottom] }
+                [void]$out.Append($reset + $color)
+            }
+            [void]$out.Append($glyph)
+        }
+        [void]$out.Append($reset)
+    }
+    Write-Host $out.ToString()
+    Write-Host "`n     $($fg['l'])$tagline$reset  |  Windows`n"
+}
+
+Show-Banner
 if (!$DryRun) {
     if ($env:OS -ne 'Windows_NT') { throw 'Use install.sh on macOS or Ubuntu.' }
     if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) {
