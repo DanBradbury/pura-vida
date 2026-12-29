@@ -144,6 +144,7 @@ append_line_once 'eval "$(~/.local/bin/mise activate zsh)"' "$HOME/.zshrc"
 append_line_once 'eval "$(~/.local/bin/mise activate bash)"' "$HOME/.bashrc"
 
 install_mise_languages
+if is_desktop; then install_herdr yes; else install_herdr no; fi
 
 # --- AI coding CLIs ----------------------------------------------------------
 # mise exec makes the newly installed Node/npm available before shell activation.
