@@ -50,6 +50,7 @@ The aim of the `pura-vida` setup is to remove the headache and initial tool inde
 | Shell | zsh + Oh My Zsh | zsh + Oh My Zsh | Nushell, PowerShell 7 |
 | Terminal | iTerm2 | (default GNOME Terminal) | Windows Terminal |
 | Editor | vim + MacVim | vim + gVim (desktop only) | Vim / gVim |
+| Vim config | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins | [dotfiles](https://github.com/DanBradbury/dotfiles) + plugins (24.04+) | |
 | Git | GitHub CLI (`gh`) | GitHub CLI (`gh`), lazygit | Git for Windows, GitHub CLI (`gh`), lazygit |
 | AI coding | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI |
 | Herdr | Terminal + app (Apple Silicon only for app) | Terminal + app on desktops | Terminal + app (x64 only for app) |
@@ -62,6 +63,8 @@ The aim of the `pura-vida` setup is to remove the headache and initial tool inde
 | Window mgmt | Divvy (App Store) | |  |
 
 Run `herdr` for the [terminal interface](https://herdr.dev/tui/docs/install/). The separate [Herdr desktop app](https://github.com/herdrdev/herdr-app) is installed on Apple Silicon Macs, Ubuntu desktops (x86-64 or ARM64 with Vulkan required to run) and x64 Windows. Headless Ubuntu gets the terminal interface only. Setup skips existing Herdr commands.
+
+On macOS and Ubuntu, setup installs the Vim config from [DanBradbury/dotfiles](https://github.com/DanBradbury/dotfiles) and its plugins. If you already have a different `~/.vimrc`, it is moved to `~/.vimrc.backup-<date>` first. Ubuntu 22.04 ships Vim 8.2, which is too old for these plugins, so setup leaves Vim unconfigured there. The first time you open Vim, `copilot-chat.vim` asks you to sign in to GitHub.
 
 macOS installs ChatGPT, Grok Bot, and the other desktop apps through Homebrew casks. Windows installs ChatGPT and Grok Bot through WinGet alongside the other desktop apps, then pins available Start-menu apps to the taskbar; Windows may restrict programmatic pinning, in which case pin the app manually. Ubuntu installs ChatGPT as a launcher that opens the official web app, Grok Bot through the official release feed's `.deb` package, Claude Desktop through Anthropic's apt repository, and Obsidian through Snap. Desktop apps are skipped on Ubuntu machines without a desktop environment. See [Grok Bot's installation guide](https://docs.x.ai/grok-bot/get-started#linux) and [release feed documentation](https://prod.cursor.com/docs/grok-bot/deployment).
 

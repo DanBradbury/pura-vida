@@ -246,3 +246,82 @@ install_herdr() {
         fi
     fi
 }
+
+# Copy a dotfile into place. An existing file that differs is kept as a dated backup.
+install_dotfile() {
+    local source="$1" dest="$2" backup
+    if [[ -f "$dest" ]] && cmp -s "$source" "$dest"; then
+        print_success "$dest is up to date"
+        return 0
+    fi
+    mkdir -p "$(dirname "$dest")" || return 1
+    if [[ -e "$dest" || -L "$dest" ]]; then
+        backup="$dest.backup-$(date +%Y%m%d-%H%M%S)"
+        mv "$dest" "$backup" || return 1
+        print_warning "Moved your existing $dest to $backup"
+    fi
+    cp "$source" "$dest" || return 1
+    print_success "Installed $dest"
+}
+
+# Result for report_vim_dotfiles: ok, skipped or failed.
+VIM_DOTFILES=failed
+
+# Set up https://github.com/DanBradbury/dotfiles for Vim, with its plugins.
+# A failure is reported at the end of setup rather than stopping it.
+install_vim_dotfiles() {
+    local tmp
+    if is_dry_run; then
+        print_dry "install vimrc and goducks.vim from https://github.com/DanBradbury/dotfiles (backing up files that differ)"
+        print_dry "install packview.vim and the Vim plugins listed in the vimrc"
+        return 0
+    fi
+    print_status "Installing Vim dotfiles..."
+    # Vim 8.2 (Ubuntu 22.04) can't run packview.vim and would show errors at every start.
+    if ! vim -Nu NONE -es -c 'if !has("patch-9.1.0") | cquit | endif' -c 'qa!' < /dev/null &> /dev/null; then
+        print_warning "The Vim dotfiles need Vim 9.1 or later; leaving your Vim setup unchanged."
+        VIM_DOTFILES=skipped
+        return 0
+    fi
+    tmp="$(mktemp -d)" || return 0
+    if setup_vim_dotfiles "$tmp"; then
+        VIM_DOTFILES=ok
+    else
+        print_warning "Vim dotfiles setup did not finish; continuing with the rest of the setup."
+    fi
+    rm -rf "$tmp"
+}
+
+# Called in a condition, where `set -e` is off, so each step checks its own result.
+setup_vim_dotfiles() {
+    local tmp="$1" packview="$HOME/.vim/pack/local/start/packview.vim"
+    local -x GIT_TERMINAL_PROMPT=0
+    git clone --quiet --depth 1 https://github.com/DanBradbury/dotfiles.git "$tmp/dotfiles" || return 1
+    if [[ -d "$packview/.git" ]]; then
+        git -C "$packview" pull --quiet --ff-only || print_warning "Could not update packview.vim; using the installed version."
+    else
+        git clone --quiet https://github.com/DanBradbury/packview.vim.git "$packview" || return 1
+    fi
+    install_dotfile "$tmp/dotfiles/goducks.vim" "$HOME/.vim/autoload/airline/themes/goducks.vim" || return 1
+    install_dotfile "$tmp/dotfiles/vimrc" "$HOME/.vimrc" || return 1
+
+    print_status "Installing Vim plugins (this can take a minute)..."
+    # The ! makes packview wait for the install, and -es exits non-zero if it fails.
+    # -es ignores ~/.vimrc without -u. stdin may be the curl pipe, so keep Vim off it.
+    if ! vim -es -V1 -u "$HOME/.vimrc" -c 'PackviewInstall!' -c 'qa!' < /dev/null &> "$tmp/vim.log"; then
+        print_error "Vim plugin installation failed:"
+        grep -aE '^E[0-9]+:' "$tmp/vim.log" >&2 || tail -n 20 "$tmp/vim.log" >&2
+        return 1
+    fi
+    print_success "Vim plugins installed"
+}
+
+report_vim_dotfiles() {
+    case "$VIM_DOTFILES" in
+        ok)
+            print_success "Vim dotfiles installed"
+            print_status "The first time you open Vim, copilot-chat.vim asks you to sign in to GitHub." ;;
+        skipped) print_warning "Vim dotfiles skipped: they need Vim 9.1 or later" ;;
+        *) print_error "Vim dotfiles installation failed. Re-run this script to retry." ;;
+    esac
+}
