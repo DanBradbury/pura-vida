@@ -37,7 +37,7 @@ Setup uses native Windows tools and leaves your shell profiles alone. It accepts
 
 Setup also installs the Vim config and plugins from [DanBradbury/dotfiles](https://github.com/DanBradbury/dotfiles). An existing `_vimrc` that differs is kept next to the new one as `_vimrc.backup-<date>`. The first Vim start asks you to sign in to GitHub Copilot.
 
-Windows Terminal opens in [Nushell](https://www.nushell.sh/) by default. PowerShell stays in the new tab menu, your other Terminal settings are kept, and the previous settings file is saved next to it as `settings.json.backup-<date>`. Rerunning setup makes Nushell the default again if you changed it.
+Windows Terminal opens in [Nushell](https://www.nushell.sh/) by default. PowerShell stays in the new tab menu, your other Terminal settings are kept, and the previous settings file is saved next to it as `settings.json.backup-<date>`. Rerunning setup makes Nushell and the installed font the defaults again if you changed them.
 
 ## Inspiration
 Things like [omakub.org](https://omakub.org/) and other 1-line installers ([install.sh](https://github.com/donnybrilliant/install.sh), etc) are pretty attractive in their own regards and I would recommend either if the description fits your bill.
@@ -69,6 +69,6 @@ mise languages are pinned globally to an exact version on first install. Re-runn
 
 Ubuntu GNOME desktops also install Copyous's dependencies and the [upstream release](https://github.com/boerdereinar/copyous/releases) for GNOME 48–51. Other GNOME versions are skipped. If Copyous cannot be enabled immediately, log out and back in, then run `gnome-extensions enable copyous@boerdereinar.dev`. Toggle the clipboard with Super+Shift+V.
 
-All platforms install CaskaydiaMono Nerd Font (the patched Cascadia Mono font). In Windows Terminal, select `CaskaydiaMono Nerd Font Mono` under Settings > Profiles > Defaults > Appearance. Sign out and back in if the font isn’t listed. On macOS and Ubuntu desktops, the installer prompts you to select `CaskaydiaMono Nerd Font Mono` in iTerm2 on macOS or GNOME Terminal on Ubuntu desktops. Press Enter when done or to skip the step. For SSH sessions, install and select the font on the machine running your terminal.
+All platforms install CaskaydiaMono Nerd Font (the patched Cascadia Mono font). On Windows, setup makes `CaskaydiaMono Nerd Font Mono` the default font in Windows Terminal. Profiles that set their own font keep it. Sign out and back in if Terminal can’t find the font. On macOS and Ubuntu desktops, the installer prompts you to select `CaskaydiaMono Nerd Font Mono` in iTerm2 on macOS or GNOME Terminal on Ubuntu desktops. Press Enter when done or to skip the step. For SSH sessions, install and select the font on the machine running your terminal.
 
 After setup, run `copilot` and use `/login`, run `codex` and `claude` to sign in, and open ChatGPT, Claude Desktop, and Grok Bot to sign in. Grok Bot uses your Cursor account and requires an eligible plan. GitHub CLI authentication does not sign you into these tools.

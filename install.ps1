@@ -206,35 +206,60 @@ function Install-Herdr($Command, $Url) {
     if (!(Get-Command $Command -ErrorAction SilentlyContinue)) { throw "$Command missing from PATH" }
 }
 
-function Set-DefaultTerminalProfile($SettingsPath, $ProfileGuid) {
+function Find-JsonValue($Text, [string[]]$Path) {
+    # Returns the position of a value in JSON that may have comments, or nothing.
+    # An empty path finds the root object.
+    $tokens = @([regex]::Matches($Text, '//.*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|[{}\[\]:,]|[^\s{}\[\]:,"/]+') |
+        Where-Object { $_.Value -notmatch '^/[/*]' })
+    $first = 0
+    foreach ($key in $Path) {
+        if ($first -ge $tokens.Count -or $tokens[$first].Value -ne '{') { return }
+        $depth = 0
+        $match = -1
+        for ($i = $first; $i -lt $tokens.Count; $i++) {
+            $token = $tokens[$i].Value
+            if ($token -in '{', '[') { $depth++ }
+            elseif ($token -in '}', ']') { $depth--; if (!$depth) { break } }
+            elseif ($depth -eq 1 -and $token -ceq "`"$key`"" -and $i + 2 -lt $tokens.Count -and $tokens[$i + 1].Value -eq ':') {
+                $match = $i + 2
+            }
+        }
+        if ($match -lt 0) { return }
+        $first = $match
+    }
+    if ($first -ge $tokens.Count) { return }
+    [pscustomobject]@{
+        Index = $tokens[$first].Index
+        Value = $tokens[$first].Value
+        IsEmpty = $first + 1 -lt $tokens.Count -and $tokens[$first + 1].Value -eq '}'
+    }
+}
+
+function Set-JsonValue($Text, [string[]]$Path, $Json) {
+    # Edits the text, because rewriting it from parsed JSON would drop comments and formatting.
+    $current = Find-JsonValue $Text $Path
+    if ($current) {
+        if ($current.Value -in '{', '[') { throw "Unexpected value for $($Path -join '.')" }
+        return $Text.Remove($current.Index, $current.Value.Length).Insert($current.Index, $Json)
+    }
+    $parentPath = @($Path | Select-Object -SkipLast 1)
+    $member = "`"$($Path[-1])`": $Json"
+    $parent = Find-JsonValue $Text $parentPath
+    if (!$parent -and $parentPath) { return Set-JsonValue $Text $parentPath "{ $member }" }
+    if (!$parent -or $parent.Value -ne '{') { throw "Expected an object at '$($parentPath -join '.')'" }
+    $comma = if ($parent.IsEmpty) { '' } else { ',' }
+    $Text.Insert($parent.Index + 1, "`n$(' ' * 4 * $Path.Count)$member$comma")
+}
+
+function Set-TerminalSetting($SettingsPath, [string[]]$Path, $Value) {
     $text = ''
     if (Test-Path -LiteralPath $SettingsPath) { $text = [IO.File]::ReadAllText($SettingsPath) }
-    if ($text.Trim()) {
-        # Edit the text, because rewriting it as JSON would drop comments and formatting.
-        # Matching comments and strings whole keeps the search out of their contents.
-        $found = [regex]::Matches($text, '//.*|/\*[\s\S]*?\*/|"defaultProfile"\s*:\s*"(?<value>[^"]*)"|"(?:\\.|[^"\\])*"|(?<root>\{)')
-        $value = $found | ForEach-Object { $_.Groups['value'] } | Where-Object Success | Select-Object -First 1
-        $root = $found | ForEach-Object { $_.Groups['root'] } | Where-Object Success | Select-Object -First 1
-        if ($value) {
-            if ($value.Value -eq $ProfileGuid) {
-                Write-Host "Already the default profile in $SettingsPath"
-                return
-            }
-            $new = $text.Remove($value.Index, $value.Length).Insert($value.Index, $ProfileGuid)
-        } elseif ($root) {
-            $new = $text.Insert($root.Index + 1, "`n    `"defaultProfile`": `"$ProfileGuid`",")
-        } else {
-            throw "Could not read $SettingsPath"
-        }
-        $backup = "$SettingsPath.backup-$(Get-Date -Format yyyyMMddHHmmssfff)"
-        Copy-Item -LiteralPath $SettingsPath -Destination $backup
-        Write-Host "Backed up $SettingsPath to $backup"
-    } else {
+    $isNew = !$text.Trim()
+    if ($isNew) {
         # Terminal hasn't run yet. It only adds these standard shortcuts when it creates the file.
         New-Item -ItemType Directory -Force -Path (Split-Path $SettingsPath) | Out-Null
-        $new = @"
+        $text = @'
 {
-    "defaultProfile": "$ProfileGuid",
     "copyOnSelect": false,
     "copyFormatting": false,
     "actions": [
@@ -243,10 +268,39 @@ function Set-DefaultTerminalProfile($SettingsPath, $ProfileGuid) {
         { "command": { "action": "splitPane", "split": "auto", "splitMode": "duplicate" }, "keys": "alt+shift+d" }
     ]
 }
-"@
+'@
+    }
+    if ($Path[-1] -eq 'face' -and !(Find-JsonValue $text 'profiles', 'defaults', 'font')) {
+        # Terminal ignores these older settings once a font object exists, so stay with them.
+        foreach ($legacy in 'fontFace', 'fontSize', 'fontWeight') {
+            if (Find-JsonValue $text 'profiles', 'defaults', $legacy) { $Path = 'profiles', 'defaults', 'fontFace' }
+        }
+    }
+    $current = Find-JsonValue $text $Path
+    if ($current -and $current.Value -eq "`"$Value`"") {
+        Write-Host "$($Path -join '.') is already set in $SettingsPath"
+        return
+    }
+    $new = Set-JsonValue $text $Path "`"$Value`""
+    if (!$isNew) {
+        $backup = "$SettingsPath.backup-$(Get-Date -Format yyyyMMddHHmmssfff)"
+        Copy-Item -LiteralPath $SettingsPath -Destination $backup
+        Write-Host "Backed up $SettingsPath to $backup"
     }
     # WriteAllText writes UTF-8 without a byte order mark.
     [IO.File]::WriteAllText($SettingsPath, $new)
+}
+
+function Get-TerminalSettingsPath {
+    # The Store and WinGet version, then the unpackaged one (Scoop, zip).
+    $package = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe"
+    $unpackaged = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
+    $settings = @(
+        if (Test-Path -LiteralPath $package) { "$package\LocalState\settings.json" }
+        if (Test-Path -LiteralPath $unpackaged) { $unpackaged }
+    )
+    if (!$settings) { throw 'Could not find Windows Terminal settings.' }
+    $settings
 }
 
 function Set-NushellDefault {
@@ -256,15 +310,17 @@ function Set-NushellDefault {
     if (!(Get-Item -Path $fragments -ErrorAction SilentlyContinue | Select-String -SimpleMatch $guid -List)) {
         throw "Nushell's Windows Terminal profile is missing. Reinstall Nushell.Nushell with WinGet."
     }
-    # The Store and WinGet version, then the unpackaged one (Scoop, zip).
-    $package = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe"
-    $unpackaged = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
-    $settings = @(
-        if (Test-Path -LiteralPath $package) { "$package\LocalState\settings.json" }
-        if (Test-Path -LiteralPath $unpackaged) { $unpackaged }
-    )
-    if (!$settings) { throw 'Could not find Windows Terminal settings.' }
-    foreach ($path in $settings) { Set-DefaultTerminalProfile $path $guid }
+    foreach ($file in Get-TerminalSettingsPath) { Set-TerminalSetting $file 'defaultProfile' $guid }
+}
+
+function Set-TerminalFont {
+    if (!(Test-Path -LiteralPath "$env:LOCALAPPDATA\Microsoft\Windows\Fonts\CaskaydiaMonoNerdFontMono-Regular.ttf")) {
+        throw 'The font is not installed.'
+    }
+    # The defaults apply to every profile that doesn't choose its own font.
+    foreach ($file in Get-TerminalSettingsPath) {
+        Set-TerminalSetting $file 'profiles', 'defaults', 'font', 'face' 'CaskaydiaMono Nerd Font Mono'
+    }
 }
 
 function Find-Vim {
@@ -390,6 +446,7 @@ try {
 }
 
 Invoke-Step 'Install CaskaydiaMono Nerd Font Mono for this user' { Install-NerdFont }
+Invoke-Step 'Use CaskaydiaMono Nerd Font Mono in Windows Terminal' { Set-TerminalFont }
 Invoke-Step 'Install vim dotfiles and plugins from github.com/DanBradbury/dotfiles' { Install-VimDotfiles }
 Invoke-Step 'Install Herdr (herdr.exe)' { Install-Herdr 'herdr.exe' 'https://herdr.dev/install.ps1' }
 $arch = $env:PROCESSOR_ARCHITEW6432
@@ -462,6 +519,6 @@ if ($DryRun) {
     Write-Host 'Dry run complete. Re-run without -DryRun to install.'
     return
 }
-Write-Host "Reopen Windows Terminal to start in Nushell. Under Settings > Profiles > Defaults > Appearance, choose 'CaskaydiaMono Nerd Font Mono'. Sign out and back in if needed."
+Write-Host "Reopen Windows Terminal to start in Nushell. If it can't find the CaskaydiaMono Nerd Font Mono font, sign out and back in."
 if ($failures.Count) { throw "Setup incomplete. Retry the following steps by rerunning setup: $($failures -join ', ')" }
 Write-Host 'Setup complete! Pura vida!'
