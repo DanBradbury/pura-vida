@@ -24,8 +24,19 @@ jobs:
           grep -F '▀' "$RUNNER_TEMP/banner" | grep -F '[48;5;' > /dev/null
           ./install.sh --dry-run --skip-gh-auth | tee "$RUNNER_TEMP/preview"
           grep -F 'herdr.dev/install.sh' "$RUNNER_TEMP/preview"
+          grep -F 'DanBradbury/dotfiles' "$RUNNER_TEMP/preview"
           grep -F 'Dry run complete' "$RUNNER_TEMP/preview"
           if grep -F 'gh auth login' "$RUNNER_TEMP/preview"; then exit 1; fi
+
+  vim-dotfiles:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tests/vim-dotfiles.sh
 
   windows:
     runs-on: windows-latest

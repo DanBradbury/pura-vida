@@ -79,6 +79,8 @@ if is_desktop; then
     apt_install vim-gtk3
 fi
 
+install_vim_dotfiles
+
 run sudo install -d -m 0755 "$KEYRINGS"
 
 # --- GitHub CLI --------------------------------------------------------------
@@ -298,6 +300,7 @@ for program in copilot codex claude; do
         print_error "$program installation failed"
     fi
 done
+report_vim_dotfiles
 if is_desktop; then
     if [[ -f "$HOME/.local/share/applications/pura-vida-chatgpt.desktop" ]]; then
         print_success "ChatGPT launcher installed"

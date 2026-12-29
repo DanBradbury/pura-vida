@@ -63,8 +63,12 @@ brew_install() {
 }
 
 brew_install mise
+# MacVim provides the vim command too, and Homebrew won't link it alongside the vim formula.
+if ! brew list macvim &> /dev/null && brew list vim &> /dev/null; then
+    print_status "Unlinking the vim formula so MacVim can provide vim..."
+    run brew unlink vim
+fi
 brew_install macvim
-brew_install vim
 brew_install gh
 brew_install iterm2 --cask
 brew_install font-caskaydia-mono-nerd-font --cask
@@ -76,6 +80,8 @@ brew_install claude --cask
 brew_install grok-bot --cask
 brew_install obsidian --cask
 brew_install mas
+
+install_vim_dotfiles
 
 # Add mise to zsh profile
 append_line_once 'eval "$(mise activate zsh)"' "$HOME/.zshrc"
@@ -112,6 +118,8 @@ for program in mvim vim gh copilot codex claude; do
         print_error "$program installation failed"
     fi
 done
+
+report_vim_dotfiles
 
 if [[ -d "/Applications/iTerm.app" ]]; then
     print_success "iTerm2 installed successfully"
