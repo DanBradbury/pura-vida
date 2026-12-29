@@ -119,7 +119,8 @@ function Install-Herdr($Command, $Url) {
 $packages = @(
     'Microsoft.WindowsTerminal', 'Microsoft.PowerShell', 'Git.Git', 'GitHub.cli',
     'JesseDuffield.lazygit', 'vim.vim', 'jdx.mise', 'GitHub.Copilot',
-    'OpenAI.Codex', 'Anthropic.ClaudeCode', 'Anthropic.Claude', 'Obsidian.Obsidian'
+    'OpenAI.Codex', 'Anthropic.ClaudeCode', 'Anthropic.Claude', 'OpenAI.ChatGPT',
+    'xAI.GrokBot', 'Obsidian.Obsidian'
 )
 foreach ($id in $packages) {
     Invoke-Step "winget install --id $id --exact --source winget --no-upgrade" {
@@ -157,6 +158,52 @@ if ($arch -eq 'AMD64' -or ($DryRun -and !$arch)) {
 } else {
     Write-Warning 'The Herdr desktop app requires x64 Windows. Skipping.'
 }
+
+function Pin-TaskbarApps {
+    $targets = 'Windows Terminal', 'PowerShell', 'Claude', 'ChatGPT', 'Grok Bot', 'Obsidian', 'Herdr'
+    $shell = New-Object -ComObject Shell.Application
+    $appsFolder = $shell.Namespace('shell:AppsFolder')
+    $startApps = Get-StartApps
+    $shortcutDirs = @(
+        (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'),
+        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs')
+    )
+
+    foreach ($target in $targets) {
+        $item = $null
+        $app = $startApps | Where-Object Name -EQ $target | Select-Object -First 1
+        if ($app) { $item = $appsFolder.ParseName($app.AppID) }
+        if (!$item) {
+            $shortcut = Get-ChildItem -Path $shortcutDirs -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue |
+                Where-Object BaseName -EQ $target | Select-Object -First 1
+            if ($shortcut) {
+                $item = $shell.Namespace($shortcut.DirectoryName).ParseName($shortcut.Name)
+            }
+        }
+        if (!$item) {
+            Write-Warning "No Start-menu entry found for $target; skipping taskbar pin."
+            continue
+        }
+
+        $verbs = @($item.Verbs())
+        $alreadyPinned = $verbs | Where-Object { $_.Name.Replace('&', '').Trim() -match '^Unpin to taskbar$|^Unpin from taskbar$' } |
+            Select-Object -First 1
+        if ($alreadyPinned) {
+            Write-Host "$target is already pinned to the taskbar"
+            continue
+        }
+        $pin = $verbs | Where-Object { $_.Name.Replace('&', '').Trim() -match '^Pin to taskbar$' } |
+            Select-Object -First 1
+        if ($pin) {
+            $pin.DoIt()
+            Write-Host "Pinned $target to the taskbar"
+        } else {
+            Write-Warning "Windows does not expose a taskbar pin action for $target; pin it manually if needed."
+        }
+    }
+}
+
+Invoke-Step 'Pin installed desktop apps to the taskbar where supported' { Pin-TaskbarApps }
 
 if (!$SkipGhAuth) {
     Invoke-Step 'gh auth login (if needed)' {
