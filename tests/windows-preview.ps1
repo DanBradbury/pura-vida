@@ -7,3 +7,10 @@ foreach ($expected in 'winget install', 'OpenAI.ChatGPT', 'xAI.GrokBot',
 }
 if ($preview.Contains('gh auth login')) { throw 'SkipGhAuth ignored' }
 .\install.ps1 -Help
+
+# The art needs a real console, which CI steps don't have, so preview in a new window.
+$log = Join-Path ([IO.Path]::GetTempPath()) 'pura-vida-banner.txt'
+$command = ".\install.ps1 -DryRun -SkipGhAuth 6> '$log'"
+Start-Process (Get-Process -Id $PID).Path -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`"$command`""
+$banner = Get-Content -Raw $log
+if (!$banner.Contains("$([char]27)[48;2;") -or !$banner.Contains([string][char]0x2580)) { throw 'Colored banner missing' }

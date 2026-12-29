@@ -73,30 +73,102 @@ EOF
     fi
 }
 
+# The beach scene, one letter per pixel ('.' is transparent). Two rows share a line of
+# text through half blocks. Keep the art and palette in sync with install.ps1.
+BANNER_PALETTE="a=2b1055 b=45146b c=6b1d7a d=96277f e=c2367a f=e34d6b g=f56b57 h=fd8d4a i=ffb04a j=fff3b0 k=ffe066 l=ffc93c \
+m=ff9f1c n=0b7a8f o=0a5f7d p=0a4668 q=3fc1c9 r=f4d58d s=e0b566 t=3b1f2b u=0f5132 v=2f9e44 w=ffffff"
+BANNER_ART=(
+    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbwbwbwbbbbbbbbbbb
+    bbbbbbbbbbvvvbbbbbbbbbbvvvbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbwbwbbbbbbbbbbbb
+    ccccccccvvvuuvvccccccvvuuvvvcccccccccccccccccccccccccccccccccccccccccccc
+    ccccccccvcvvuuuvvccvvuuuvvcvvcccccccccccccccccccccccccccccccccwcwcwccccc
+    ddddddddvvvuuuuuuvvuuuuuuvvvdddddddddddddddddddddddddddddddddddwdwdddddd
+    dddddddvvuudddvvvvvvvvddduuvvdddddddddddjjjjjjjjjjdddddddddddddddddddddd
+    eeeeeeeveeeeevvumumuuvveeeeeveeeeeeeeeejjjjjjjjjjjjeeeeeeeeeeeeeeeeeeeee
+    eeeeeeveeeeevvueettteuvveeeeeveeeeeeejjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee
+    fffffvvfffffvufffttfffuvfffffvvffffffkkkkkkkkkkkkkkkkfffffffffffffffffff
+    fffffvfffffvvffffttffffvvfffffvfffffkkkkkkkkkkkkkkkkkkffffffffffffffffff
+    ggggvvgggggvggggttggggggvgggggvggggggggggggggggggggggggggggggggggggggggg
+    ggggggggggvvggggttggggggvvgggggggggllllllllllllllllllllggggggggggggggggg
+    hhhhhhhhhhvhhhhhtthhhhhhhvhhhhhhhhllllllllllllllllllllllhhhhhhhhhhhhhhhh
+    hhhhhhhhhhvhhhhtthhhhhhhhvhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+    iiiiiiiiiiviiiittiiiiiiiivviiiiiiimmmmmmmmmmmmmmmmmmmmmmiiiiiiiiiiiiiiii
+    iiiiiiiiiiiiiiittiiiiiiiiiiiiiiiiimmmmmmmmmmmmmmmmmmmmmmiiiiiiiiiiiiiiii
+    nnnnnnnnnnnnnnttnnnnnnnnnnnnnnnnnnnllnllllllnllllllnlllnnnnnnnnnnnnnnnnn
+    nnnnnnnnnnnnnnttnnnnnnnnqqqqqnnnnnnnnnmmmnmmmmmmnmmmnnnnnnnnnnqqqqqqnnnn
+    ooooooooooooottoooooooooooooooooooqqqlollllllollllllolooooooooooooooqqqq
+    ooooooooooooottooooooooooooooqqqqooooooommommmmmmoooooooooqqqqqooooooooo
+    ppppppppppptttppppqqqqppppppppppppppppppmmmmmmpmmmmppqqqpppppppppppppppp
+    ppppppppppptttpppppppppppppppppqqqqqppppppkpkkkkppppppppppppppppqqqqqppp
+    wppppppppptttpppwwwwwwwwwwwwwwwwpppppppppmmmmmmpwwwwwwwwwwwwwwwppppppppp
+    rwwwwwwwwwtttwwwrrrrrrrrrrrrrrrrwwwwwwwwwwwwwwwwrrrrrrrrrrrrrrrwwwwwwwww
+    ssssssssstttssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+    ........................................................................
+    ........................................................................
+    .....kkkkk...kk..kk..kkkkk....kkkk.......kk..kk..kk..kkkkk....kkkk......
+    .....ll..ll..ll..ll..ll..ll..ll..ll......ll..ll..ll..ll..ll..ll..ll.....
+    .....ll..ll..ll..ll..ll..ll..ll..ll......ll..ll..ll..ll..ll..ll..ll.....
+    .....mmmmm...mm..mm..mmmmm...mmmmmm......mm..mm..mm..mm..mm..mmmmmm.....
+    .....gg......gg..gg..gg.gg...gg..gg.......gggg...gg..gg..gg..gg..gg.....
+    .....gg.......gggg...gg..gg..gg..gg........gg....gg..ggggg...gg..gg.....
+)
+
 print_banner() {
-    local y='' o='' b='' c='' g='' s='' w='' r=''
-    if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
-        y=$'\033[1;33m'; o=$'\033[0;33m'; b=$'\033[0;34m'; c=$'\033[1;36m'
-        g=$'\033[0;32m'; s=$'\033[0;93m'; w=$'\033[1;37m'; r=$'\033[0m'
+    local tagline="just the good life" platforms="macOS · Ubuntu LTS"
+    local width=${#BANNER_ART[0]} cols
+    # tput asks the terminal on stderr, since stdout is captured and stdin may be the curl pipe.
+    cols="$({ tput cols 2>/dev/tty; } 2>/dev/null || echo 80)"
+    if [[ ! -t 1 ]] || [[ -n "${NO_COLOR:-}" ]] || [[ "${TERM:-dumb}" == dumb ]] || [[ "$cols" -lt "$width" ]]; then
+        printf '\nPura Vida  |  %s  |  %s\n\n' "$platforms" "$tagline"
+        return 0
     fi
-    cat <<EOF
 
-${y}                                      \\     |     /${r}
-${g}     __ _.--..--._ _ ${r}${y}            .     \\    |    /     .${r}
-${g}  .-' _/   _/\\_   \\_'-. ${r}${y}           '.   .-"""""-.   .'${r}
-${g} |__ /   _/\\__/\\_   \\__|${r}${y}      -- -- -  /         \\  - -- --${r}
-${g}    |___/\\_\\${o}__/${g}  \\___|${r}${b}  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~${r}
-${o}           \\__/        ${c}~~~~   ~~~~~~~~~~   ${y}~ ~${c}   ~~~~~~~~   ~~~~${r}
-${o}            \\__/     ${b}~~~~~~~~     ~~~~~~~~~${y}~ ~${b}~~~~~~     ~~~~~~~~${r}
-${o}             \\__/  ${c}~~~~    ~~~~~~~~    ~~~~~${y}~${c}~~~    ~~~~~~~~    ~~~~${r}
-${s}  ____________\\__/_____________________________________________________${r}
-${s} .  .  :  .  . : .  .  .  :  .  . : .  .  :  .  .  :  .  . : .  .  : .  .${r}
+    local reset=$'\033[0m' out=$'\n' row x top bottom pair last glyph
+    for ((row = 0; row < ${#BANNER_ART[@]}; row += 2)); do
+        last=""
+        for ((x = 0; x < width; x++)); do
+            top="${BANNER_ART[row]:x:1}"
+            bottom="${BANNER_ART[row + 1]:x:1}"
+            pair="$top$bottom"
+            if [[ "$pair" != "$last" ]]; then
+                last="$pair"
+                out+="$reset"
+                if [[ "$top" == "$bottom" ]]; then
+                    glyph=" "
+                    if [[ "$top" != . ]]; then banner_color 48 "$top"; out+="$REPLY"; fi
+                elif [[ "$top" == . ]]; then
+                    glyph="▄"
+                    banner_color 38 "$bottom"; out+="$REPLY"
+                else
+                    glyph="▀"
+                    banner_color 38 "$top"; out+="$REPLY"
+                    if [[ "$bottom" != . ]]; then banner_color 48 "$bottom"; out+="$REPLY"; fi
+                fi
+            fi
+            out+="$glyph"
+        done
+        out+="$reset"$'\n'
+    done
+    banner_color 38 l
+    printf '%s\n     %s%s%s  |  %s\n\n' "$out" "$REPLY" "$tagline" "$reset" "$platforms"
+}
 
-${w}     ┏━┓╻ ╻┏━┓┏━┓   ╻ ╻╻╺┳┓┏━┓${r}
-${w}     ┣━┛┃ ┃┣┳┛┣━┫   ┃┏┛┃ ┃┃┣━┫${r}     ${c}just the good life${r}
-${w}     ╹  ┗━┛╹┗╸╹ ╹   ┗┛ ╹╺┻┛╹ ╹${r}     ${o}macOS · Ubuntu LTS${r}
-
-EOF
+# Set REPLY to the escape code for a palette letter; $1 is 38 (foreground) or 48 (background).
+banner_color() {
+    local hex="${BANNER_PALETTE#*"$2"=}"
+    local r=$((16#${hex:0:2})) g=$((16#${hex:2:2})) b=$((16#${hex:4:2}))
+    case "${COLORTERM:-}" in
+        truecolor|24bit) REPLY=$'\033'"[$1;2;$r;$g;${b}m" ;;
+        # macOS Terminal and others: nearest color in the 256-color cube (0, 95, 135 ... 255).
+        *)
+            r=$((r < 48 ? 0 : r < 115 ? 1 : (r - 35) / 40))
+            g=$((g < 48 ? 0 : g < 115 ? 1 : (g - 35) / 40))
+            b=$((b < 48 ? 0 : b < 115 ? 1 : (b - 35) / 40))
+            REPLY=$'\033'"[$1;5;$((16 + 36 * r + 6 * g + b))m" ;;
+    esac
 }
 
 main "$@"
