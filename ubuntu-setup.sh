@@ -41,6 +41,26 @@ apt_install() {
 
 is_desktop() { [[ -n "${XDG_CURRENT_DESKTOP:-}" ]] || dpkg -s ubuntu-desktop &> /dev/null; }
 
+install_chatgpt_launcher() {
+    local desktop_file="$HOME/.local/share/applications/pura-vida-chatgpt.desktop"
+    if is_dry_run; then
+        print_dry "create ChatGPT web app launcher at $desktop_file"
+    else
+        mkdir -p "$(dirname "$desktop_file")"
+        cat > "$desktop_file" <<'EOF'
+[Desktop Entry]
+Name=ChatGPT
+Comment=Open ChatGPT in your web browser
+Exec=xdg-open https://chatgpt.com/
+Icon=web-browser
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+EOF
+        print_success "ChatGPT web app launcher installed"
+    fi
+}
+
 print_status "Starting Ubuntu setup on ${PRETTY_NAME} (${ARCH})..."
 is_dry_run && print_warning "Dry-run mode: nothing will be installed or changed."
 
@@ -201,6 +221,8 @@ install_copyous() {
 
 # --- Desktop apps ------------------------------------------------------------
 if is_desktop; then
+    install_chatgpt_launcher
+
     case "$ARCH" in
         amd64) GROK_ARCH=x64 ;;
         arm64) GROK_ARCH=arm64 ;;
@@ -279,6 +301,11 @@ for program in copilot codex claude; do
     fi
 done
 if is_desktop; then
+    if [[ -f "$HOME/.local/share/applications/pura-vida-chatgpt.desktop" ]]; then
+        print_success "ChatGPT launcher installed"
+    else
+        print_error "ChatGPT launcher installation failed"
+    fi
     if [[ -n "$GROK_ARCH" ]]; then
         if dpkg -s grok-bot 2>/dev/null | grep -q '^Status: install ok installed$'; then
             print_success "Grok Bot installed"

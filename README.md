@@ -50,7 +50,7 @@ The aim of the `pura-vida` setup is to remove the headache and initial tool inde
 | Git | GitHub CLI (`gh`) | GitHub CLI (`gh`), lazygit | Git for Windows, GitHub CLI (`gh`), lazygit |
 | AI coding | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI | GitHub Copilot CLI, OpenAI Codex CLI, Claude Code CLI |
 | Herdr | Terminal + app (Apple Silicon only for app) | Terminal + app on desktops | Terminal + app (x64 only for app) |
-| Desktop apps | Claude Desktop, Grok Bot, Obsidian | Claude Desktop, Grok Bot (amd64/arm64), Obsidian (desktop only) | Claude Desktop, Obsidian |
+| Desktop apps | ChatGPT, Claude Desktop, Grok Bot, Obsidian | ChatGPT web launcher, Claude Desktop, Grok Bot (amd64/arm64), Obsidian (desktop only) | ChatGPT, Claude Desktop, Grok Bot, Obsidian |
 | Clipboard | | Copyous (GNOME 48–51) | Win+V (built in) |
 | Containers | | Docker Engine + Compose |  |
 | System monitor | | btop++ (`btop`) |  |
@@ -62,7 +62,7 @@ Run `herdr` for the [terminal interface](https://herdr.dev/tui/docs/install/). T
 
 Setup downloads [DanBradbury/dotfiles](https://github.com/DanBradbury/dotfiles) and installs its Vim configuration and airline theme, plus its LazyVim keymaps and plugin configuration. Existing destination files are preserved, so rerunning setup does not update them. Neovim and LazyVim are not installed. The upstream Vim configuration currently references a local Windows Packview checkout and other machine-specific paths; its plugins and paths require manual setup on the target machine.
 
-macOS installs the AI tools and desktop apps through Homebrew casks. Ubuntu installs the CLIs through npm using mise-managed Node.js, Claude Desktop through Anthropic's apt repository, Grok Bot through the official release feed's `.deb` package, and Obsidian through Snap. Desktop apps are skipped on Ubuntu machines without a desktop environment. See [Grok Bot's installation guide](https://docs.x.ai/grok-bot/get-started#linux) and [release feed documentation](https://prod.cursor.com/docs/grok-bot/deployment).
+macOS installs ChatGPT, Grok Bot, and the other desktop apps through Homebrew casks. Windows installs ChatGPT and Grok Bot through WinGet alongside the other desktop apps, then pins available Start-menu apps to the taskbar; Windows may restrict programmatic pinning, in which case pin the app manually. Ubuntu installs ChatGPT as a launcher that opens the official web app, Grok Bot through the official release feed's `.deb` package, Claude Desktop through Anthropic's apt repository, and Obsidian through Snap. Desktop apps are skipped on Ubuntu machines without a desktop environment. See [Grok Bot's installation guide](https://docs.x.ai/grok-bot/get-started#linux) and [release feed documentation](https://prod.cursor.com/docs/grok-bot/deployment).
 
 mise languages are pinned globally to an exact version on first install. Re-running the installer keeps the existing global versions (an older floating `latest` entry is pinned to the newest installed version), so tools installed into them, such as npm globals or `go install` binaries, keep working. Run `mise use -g --pin <lang>@latest` to upgrade a language deliberately.
 
@@ -70,4 +70,4 @@ Ubuntu GNOME desktops also install Copyous's dependencies and the [upstream rele
 
 All platforms install CaskaydiaMono Nerd Font (the patched Cascadia Mono font). In Windows Terminal, select `CaskaydiaMono Nerd Font Mono` under Settings > Profiles > Defaults > Appearance. Sign out and back in if the font isn’t listed. On macOS and Ubuntu desktops, the installer prompts you to select `CaskaydiaMono Nerd Font Mono` in iTerm2 on macOS or GNOME Terminal on Ubuntu desktops. Press Enter when done or to skip the step. For SSH sessions, install and select the font on the machine running your terminal.
 
-After setup, run `copilot` and use `/login`, run `codex` and `claude` to sign in, and open Claude Desktop and Grok Bot to sign in. Grok Bot uses your Cursor account and requires an eligible plan. GitHub CLI authentication does not sign you into these tools.
+After setup, run `copilot` and use `/login`, run `codex` and `claude` to sign in, and open ChatGPT, Claude Desktop, and Grok Bot to sign in. Grok Bot uses your Cursor account and requires an eligible plan. GitHub CLI authentication does not sign you into these tools.

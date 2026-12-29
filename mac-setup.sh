@@ -71,6 +71,7 @@ brew_install font-caskaydia-mono-nerd-font --cask
 brew_install copilot-cli --cask
 brew_install codex --cask
 brew_install claude-code --cask
+brew_install chatgpt --cask
 brew_install claude --cask
 brew_install grok-bot --cask
 brew_install obsidian --cask
@@ -120,7 +121,7 @@ else
     print_error "iTerm2 installation failed"
 fi
 
-for app in Claude "Grok Bot" Obsidian; do
+for app in ChatGPT Claude "Grok Bot" Obsidian; do
     if [[ -d "/Applications/$app.app" ]] || [[ -d "$HOME/Applications/$app.app" ]]; then
         print_success "$app installed successfully"
     else
